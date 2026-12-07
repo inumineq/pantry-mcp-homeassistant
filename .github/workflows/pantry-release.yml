@@ -1,0 +1,51 @@
+name: Opdatér Pantry-version
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Udgivet Pantry-version, fx 0.2.0
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: pantry-release
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+      - name: Opdatér appversion og basisimage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          import subprocess
+
+          version = os.environ["VERSION"]
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+              raise SystemExit("Ugyldig Pantry-version.")
+
+          config = Path("pantry/config.yaml")
+          current = re.search(r'^version: "([^"]+)"$', config.read_text(), re.M)[1]
+          if tuple(map(int, version.split("."))) < tuple(map(int, current.split("."))):
+              raise SystemExit("Home Assistant-appen kan ikke nedgraderes her.")
+          subprocess.run(["gh", "release", "view", "v" + version, "--repo", "inumineq/pantry-mcp"], check=True)
+
+          docker = Path("pantry/Dockerfile")
+          config.write_text(config.read_text().replace(f'version: "{current}"', f'version: "{version}"'))
+          docker.write_text(docker.read_text().replace(f"pantry-mcp:{current}", f"pantry-mcp:{version}"))
+          PY
+          if git diff --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pantry/config.yaml pantry/Dockerfile
+          git commit -m "Opdatér Pantry til $VERSION"
+          git push origin main
