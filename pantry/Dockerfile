@@ -1,5 +1,5 @@
-ARG BUILD_FROM=ghcr.io/inumineq/pantry-mcp:0.2.0
-FROM ${BUILD_FROM}
+ARG PANTRY_IMAGE=ghcr.io/inumineq/pantry-mcp:0.2.0
+FROM ${PANTRY_IMAGE}
 USER root
 ENV PANTRY_HOME_ASSISTANT_INGRESS=true
 COPY start.py /app/start-home-assistant.py
